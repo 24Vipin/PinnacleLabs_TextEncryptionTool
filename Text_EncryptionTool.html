@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text Encryption Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-black min-h-screen flex items-center justify-center font-sans">
+  <div class="bg-gradient-to-r from-purple-900 via-indigo-900 to-blue-900 shadow-2xl rounded-xl p-8 w-full max-w-lg border border-purple-700">
+    
+    <!-- Header -->
+    <h1 class="text-3xl font-extrabold text-center text-purple-400 mb-6">
+      🔐 Text Encryption Tool
+    </h1>
+    <p class="text-center text-gray-300 mb-6">Secure your text with AES, DES, or RSA</p>
+
+    <!-- Input Text -->
+    <label for="inputText" class="block mb-2 font-semibold text-purple-300">Enter Text:</label>
+    <textarea id="inputText" placeholder="Type your text here..." title="Enter text to encrypt or decrypt" class="w-full bg-black text-white border-2 border-blue-500 rounded-lg p-3 mb-4 focus:outline-none focus:ring-2 focus:ring-purple-500" rows="3"></textarea>
+
+    <!-- Algorithm Selection -->
+    <label class="block mb-2 font-semibold text-purple-300">Choose Algorithm:</label>
+    <select id="algorithm" title="Choose algorithm" class="w-full bg-black text-white border-2 border-blue-500 rounded-lg p-3 mb-6 focus:outline-none focus:ring-2 focus:ring-purple-500">
+      <option value="AES">AES</option>
+      <option value="DES">DES (Simulated)</option>
+      <option value="RSA">RSA</option>
+    </select>
+
+    <!-- Buttons -->
+    <div class="flex justify-between mb-6">
+      <button onclick="encryptText()" class="bg-blue-600 text-white px-5 py-2 rounded-lg font-semibold shadow-md hover:bg-blue-700 transition">Encrypt</button>
+      <button onclick="decryptText()" class="bg-purple-600 text-white px-5 py-2 rounded-lg font-semibold shadow-md hover:bg-purple-700 transition">Decrypt</button>
+    </div>
+
+    <!-- Results -->
+    <div class="space-y-4">
+      <div>
+        <p class="font-semibold text-purple-300">Encrypted Output:</p>
+        <p id="encryptedOutput" class="bg-gray-900 text-green-400 p-3 rounded-lg text-sm break-words border border-blue-500"></p>
+      </div>
+
+      <div>
+        <p class="font-semibold text-purple-300">Decrypted Output:</p>
+        <p id="decryptedOutput" class="bg-gray-900 text-green-400 p-3 rounded-lg text-sm break-words border border-purple-500"></p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let encryptedText = "";
+    let aesKey = null;
+    let aesIv = null;
+    let rsaKeyPair = null;
+
+    async function encryptText() {
+      const text = document.getElementById("inputText").value;
+      const algo = document.getElementById("algorithm").value;
+
+      if (!text) {
+        alert("Please enter some text!");
+        return;
+      }
+
+      if (algo === "AES") {
+        aesKey = await crypto.subtle.generateKey({ name: "AES-GCM", length: 256 }, true, ["encrypt", "decrypt"]);
+        aesIv = crypto.getRandomValues(new Uint8Array(12));
+        const encoded = new TextEncoder().encode(text);
+        const encrypted = await crypto.subtle.encrypt({ name: "AES-GCM", iv: aesIv }, aesKey, encoded);
+        encryptedText = btoa(String.fromCharCode(...new Uint8Array(encrypted)));
+        document.getElementById("encryptedOutput").textContent = encryptedText;
+      }
+
+      else if (algo === "DES") {
+        encryptedText = btoa(text.split("").reverse().join(""));
+        document.getElementById("encryptedOutput").textContent = encryptedText;
+      }
+
+      else if (algo === "RSA") {
+        rsaKeyPair = await crypto.subtle.generateKey(
+          { name: "RSA-OAEP", modulusLength: 2048, publicExponent: new Uint8Array([1,0,1]), hash: "SHA-256" },
+          true,
+          ["encrypt", "decrypt"]
+        );
+        const encoded = new TextEncoder().encode(text);
+        const encrypted = await crypto.subtle.encrypt({ name: "RSA-OAEP" }, rsaKeyPair.publicKey, encoded);
+        encryptedText = btoa(String.fromCharCode(...new Uint8Array(encrypted)));
+        document.getElementById("encryptedOutput").textContent = encryptedText;
+      }
+    }
+
+    async function decryptText() {
+      const algo = document.getElementById("algorithm").value;
+
+      if (!encryptedText) {
+        alert("No encrypted text available!");
+        return;
+      }
+
+      if (algo === "AES") {
+        const encryptedBytes = Uint8Array.from(atob(encryptedText), c => c.charCodeAt(0));
+        const decrypted = await crypto.subtle.decrypt({ name: "AES-GCM", iv: aesIv }, aesKey, encryptedBytes);
+        document.getElementById("decryptedOutput").textContent = new TextDecoder().decode(decrypted);
+      }
+
+      else if (algo === "DES") {
+        const decrypted = atob(encryptedText).split("").reverse().join("");
+        document.getElementById("decryptedOutput").textContent = decrypted;
+      }
+
+      else if (algo === "RSA") {
+        const encryptedBytes = Uint8Array.from(atob(encryptedText), c => c.charCodeAt(0));
+        const decrypted = await crypto.subtle.decrypt({ name: "RSA-OAEP" }, rsaKeyPair.privateKey, encryptedBytes);
+        document.getElementById("decryptedOutput").textContent = new TextDecoder().decode(decrypted);
+      }
+    }
+  </script>
+</body>
+</html>
